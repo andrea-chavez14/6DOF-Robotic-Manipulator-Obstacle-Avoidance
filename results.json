@@ -1,0 +1,50 @@
+{
+  "model": "Ideal UR5e kinematic approximation, 6 revolute joints",
+  "task": "Same 3D Cartesian straight-line position trajectory; orientation unconstrained",
+  "simulation_time_s": 6.0,
+  "time_step_s": 0.025,
+  "q_start_degrees": [
+    20.0,
+    -85.0,
+    115.0,
+    -80.0,
+    -75.0,
+    25.0
+  ],
+  "q_goal_degrees": [
+    85.0,
+    -75.0,
+    119.99999999999999,
+    -35.0,
+    -40.0,
+    80.0
+  ],
+  "A_m": [
+    -0.31322870885662557,
+    -0.28329359931168285,
+    0.25199858767853667
+  ],
+  "B_m": [
+    0.18204679897030576,
+    -0.3240632195360033,
+    0.20862310576224846
+  ],
+  "obstacle_center_m": [
+    -0.164,
+    -0.403,
+    0.333
+  ],
+  "sphere_radius_m": 0.075,
+  "link_radius_m": 0.02,
+  "safety_clearance_m": 0.015,
+  "basic": {
+    "min_clearance_m": -0.01008,
+    "max_tracking_error_m": 0.00051,
+    "final_error_m": 0.00023
+  },
+  "designed": {
+    "min_clearance_m": 0.03689,
+    "max_tracking_error_m": 0.00222,
+    "final_error_m": 0.00042
+  }
+}

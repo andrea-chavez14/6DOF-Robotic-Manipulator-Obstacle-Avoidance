@@ -1,0 +1,35 @@
+UR5e 6-DOF PROJECT -- QUICK START FOR WINDOWS + UBUNTU/WSL2
+
+1. Extract the ZIP on Windows.
+2. Open Ubuntu and type: explorer.exe ~
+3. In the Windows Explorer window, copy the entire extracted
+   ur5_6dof_project folder into /home/andy/ .
+4. Back in Ubuntu, run:
+
+   cd ~/ur5_6dof_project
+   source ~/robot_obstacle_avoidance/.venv/bin/activate
+   python verify.py
+   python main.py
+   explorer.exe results
+
+If the original .venv folder is missing, then use:
+   sudo apt update
+   sudo apt install -y python3-venv python3-pip ffmpeg
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install -r requirements.txt
+   python verify.py
+   python main.py
+
+GITHUB SUBMISSION
+A) Create a public repository named ur5-obstacle-avoidance-6dof at github.com/new.
+B) Click Add file > Upload files, and drag all files and the results folder
+   from the UNZIPPED project. Do not upload .venv or a zip only.
+C) In Settings > Pages, select Deploy from a branch, branch main,
+   folder /(root), and save.
+D) Submit TWO links to Blackboard:
+     https://github.com/YOUR-USERNAME/ur5-obstacle-avoidance-6dof
+     https://YOUR-USERNAME.github.io/ur5-obstacle-avoidance-6dof/
+
+NOTE: The homepage can open locally by double-clicking index.html, but
+on GitHub Pages it will have its final public link only after publication.
