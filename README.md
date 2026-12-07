@@ -114,8 +114,14 @@ Here, **c** is the minimum clearance, and the gradient tells us how changing joi
 Every robot link is represented as a line segment with a small radius (a simplified capsule), and the obstacle is a sphere. The minimum surface-to-surface clearance is:
 
 $$
-c=\min_i\left(\operatorname{distance}(\text{sphere center},\text{link }i)\right)-r_{\mathrm{sphere}}-r_{\mathrm{link}}
+c = \min_i(d_i) - r_s - r_l
 $$
+
+Where:
+- **c** = Minimum clearance between the robot and obstacle.
+- **d_i** = Shortest distance from the sphere center to robot link i.
+- **r_s** = Sphere radius.
+- **r_l** = Robot link radius.
 
 - **Positive clearance:** the simplified shapes do not overlap.
 - **Negative clearance:** the simplified shapes overlap (modeled collision).
