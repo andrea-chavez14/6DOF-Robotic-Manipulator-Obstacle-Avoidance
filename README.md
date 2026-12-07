@@ -1,191 +1,181 @@
-# UR5e Robot — 6-DOF Obstacle Avoidance (MECH 5390)
+# 6-DOF Robotic Manipulator | Trajectory Tracking & Obstacle Avoidance
 
-**Final project | Modern Robotics | UTEP | Fall 2026**
+**MECH 5390 — Modern Robotics · Final Project · Fall 2026**
 
-This project compares two velocity controllers for a simplified **six-joint UR5e kinematic model**. Both controllers try to follow the **same desired straight-line 3D tool trajectory**, from point A to point B. A sphere is placed near the robot arm.
+A Python simulation of a six-joint robotic manipulator based on an ideal UR5e kinematic model. The goal is to move the end-effector from **Point A to Point B** along the same desired 3D trajectory, while comparing two different controllers:
 
-- **Basic controller:** tracks the tool position with a Jacobian pseudoinverse, but does not check collisions.
-- **Designed controller:** uses the same trajectory and adds an avoidance motion in the **null space** of a 3×6 position Jacobian. This allows the arm to change its posture while tracking tool position.
+- **Basic controller:** follows the desired end-effector position without checking for obstacles.
+- **Designed controller:** uses an additional null-space motion to keep the robot links away from a sphere.
 
-The robot's forward kinematics, Jacobian, collision-distance calculations, pseudoinverse controller, and null-space controller are **implemented using NumPy**. No ROS/ROS2 and no robotics-control library functions are used. **Matplotlib is the 3D kinematic visualization/simulation**, not a full physics engine. The code should be run in Ubuntu / WSL2.
+**[View the project homepage and demonstrations](https://andrea-chavez14.github.io/6DOF-Robotic-Manipulator-Obstacle-Avoidance/)**
 
-> This is a numerical demonstration of the selected scenario. It does not prove universal obstacle avoidance, physical robot safety, or exact dynamics.
+---
 
-## Results from the included example
+## 1. Robot demonstration
 
-| Measurement | Basic | Designed |
-|---|---:|---:|
-| Minimum link clearance (dense sampled) | **−10.1 mm** (collision) | **+36.9 mm** (clear) |
-| Maximum tool-position tracking error | 0.5 mm | 2.2 mm |
-| Final tool-position tracking error | 0.2 mm | 0.4 mm |
+The GIF below shows **both controllers running the same task**. The basic controller can collide with the sphere, while the designed controller changes the arm's configuration to maintain clearance.
 
-The simplified links are capsules of 20 mm radius and the obstacle is a sphere of 75 mm radius. The target safety clearance is **15 mm**. The full path is sampled at 0.025 s steps, with 5 additional clearance checks between consecutive stored configurations. Continuous-time clearance is **not** mathematically guaranteed.
+![Side-by-side 3D animation comparing basic and designed controllers](robot_comparison.gif)
 
-![3D robot comparison](results/trajectory_comparison.png)
+[Open the animation (GIF)](robot_comparison.gif) · [Open the video (MP4)](robot_comparison.mp4)
 
-![Clearance comparison](results/clearance_comparison.png)
+> **Important:** The collision measured here is between a *robot link* and the sphere, not necessarily between the end-effector and the sphere. The robot is modeled with simplified link geometry.
 
-[Watch the side-by-side animation (MP4)](results/robot_comparison.mp4) · [Open GIF](results/robot_comparison.gif)
+## 2. Simulation results
+
+| Measurement | Basic controller | Designed controller |
+|:--|--:|--:|
+| **Minimum link clearance** | **−10.1 mm** — collision | **+36.9 mm** — clear |
+| Maximum tracking error | 0.51 mm | 2.22 mm |
+| Final tracking error | 0.23 mm | 0.42 mm |
+
+The selected safety margin is **15 mm**. For this scenario, the designed controller stays above that margin at the configurations we checked. The basic controller follows the position trajectory closely but allows a link to intersect the sphere.
+
+### Same desired path: basic vs. designed
+
+![3D comparison of desired and actual end-effector trajectories](trajectory_comparison.png)
+
+### Distance to the obstacle over time
+
+![Minimum link clearance for the basic and designed controllers](clearance_comparison.png)
+
+### Tracking error over time
+
+![End-effector tracking error comparison](tracking_error.png)
 
 ### Where the basic controller collides
 
-The end-effector does NOT intersect the sphere. The collision is between the simplified **robot link capsule and the sphere**. At `t = 2.90 s`, link 5 (and the adjacent sixth segment at their shared closest point) reaches a signed clearance of about **−10.1 mm** for Basic and **+51.3 mm** for Designed. Note: **+36.9 mm** is the minimum clearance for the designed controller over the entire simulation, at another instant.
+This close-up illustrates the collision detected in the **simplified capsule-to-sphere model**.
 
-![Close-up of modeled collision at 2.90 seconds](results/collision_explained.png)
+![Collision explanation showing link and sphere intersection](collision_explained.png)
 
-[Watch the close-up GIF](results/collision_closeup.gif). The lower panels are cross-sections of the precise closest-point distance test used by the model; the orange circle represents the 75 mm obstacle, and the smaller circle the 20 mm link capsule radius. Negative clearance means the two simplified geometries overlap.
+[Watch the collision close-up animation](collision_closeup.gif)
 
-Generate this additional explanatory graphic with `python explain_collision.py` after installing the Python dependencies; it **does not modify the controllers**.
+---
 
+## 3. How the controllers work
 
-## Quick installation: Windows with WSL2 + Ubuntu
+### Forward kinematics and Jacobian
 
-1. Install WSL2 with Ubuntu, if needed. From Windows PowerShell: `wsl --install -d Ubuntu` (the current Ubuntu distro name may vary). Restart when prompted.
-2. Download/unzip this repository into your Ubuntu home folder, or clone it using Git.
-3. Open **Ubuntu** and go to the folder with `main.py`:
+The robot has six revolute joints. We use **Denavit–Hartenberg (DH) transformations** to calculate the location of the arm and end-effector from the joint angles:
 
-   ```bash
-   cd ~/ur5_6dof_project
-   ```
+$$
+T(q) = A_1(q_1) A_2(q_2) \cdots A_6(q_6)
+$$
 
-   (Change this folder name if you put it somewhere else.)
+The position Jacobian converts joint angular velocities into end-effector linear velocity:
 
-4. Create and activate a Python environment:
+$$
+\dot{p} = J(q)\dot{q}
+$$
 
-   ```bash
-   sudo apt update
-   sudo apt install -y python3 python3-venv python3-pip
-   python3 -m venv .venv
-   source .venv/bin/activate
-   python -m pip install -r requirements.txt
-   ```
+Only the **X, Y, Z position** is controlled; end-effector orientation is not constrained. This gives the six-joint arm redundant joint directions to use for obstacle avoidance, when the position Jacobian has full rank.
 
-   To create MP4 in addition to GIF, optionally run `sudo apt install -y ffmpeg`.
+### Same desired trajectory
 
-5. Verify the Jacobian and run the project:
+Both controllers use the same straight line from A to B, with cubic time scaling to start and stop smoothly:
 
-   ```bash
-   python verify.py
-   python main.py
-   ```
+$$
+ s = \frac{t}{T}, \qquad h(s)=3s^2-2s^3, \qquad p_d(t)=A+h(s)(B-A)
+$$
 
-6. The plots, results.json, GIF and (if FFmpeg is installed) MP4 will appear in `results/`. Open the folder from Ubuntu on Windows with:
+### Basic controller
 
-   ```bash
-   explorer.exe results
-   ```
+The basic controller uses position error and a **damped Jacobian pseudoinverse** to calculate joint speeds:
 
-**For repeat runs**: `cd ~/ur5_6dof_project`, `source .venv/bin/activate`, `python main.py`.
+$$
+\dot{q}_{\mathrm{basic}} = J^+\left(\dot{p}_d+K_p(p_d-p)\right)
+$$
 
-## Project files
+$$
+J^+ = J^T\left(JJ^T+\lambda^2 I\right)^{-1}
+$$
 
-| File | What it does |
-|---|---|
-| `robot.py` | UR5e DH transforms, forward kinematics, position Jacobian, link clearance, clearance gradient |
-| `controllers.py` | Shared straight-line trajectory, basic control, null-space avoidance, simulation loop |
-| `main.py` | Runs both controllers, writes results, calls visualization |
-| `visualization.py` | 3D plots, tracking error, clearance plot, animated GIF/optional MP4 |
-| `verify.py` | Checks the analytical Jacobian numerically at 30 random configurations |
+It can follow the end-effector path accurately, but **it does not consider collisions**.
+
+### Designed controller
+
+The designed controller starts with the same tracking equation and adds a secondary motion to increase the distance from the obstacle:
+
+$$
+\dot{q}_{\mathrm{designed}}
+= J^+\left(\dot{p}_d+K_p(p_d-p)\right)
++\left(I-J^+J\right)b
+$$
+
+$$
+b=k_a\max(0,d_{\mathrm{influence}}-c)\,\nabla_q c
+$$
+
+Here, **c** is the minimum clearance, and the gradient tells us how changing joint angles affects that clearance. The term **I − J⁺J** approximately projects avoidance motion into redundant joint directions. It is only approximate because this implementation uses damping.
+
+### Collision detection
+
+Every robot link is represented as a line segment with a small radius (a simplified capsule), and the obstacle is a sphere. The minimum surface-to-surface clearance is:
+
+$$
+c=\min_i\left(\operatorname{distance}(\text{sphere center},\text{link }i)\right)-r_{\mathrm{sphere}}-r_{\mathrm{link}}
+$$
+
+- **Positive clearance:** the simplified shapes do not overlap.
+- **Negative clearance:** the simplified shapes overlap (modeled collision).
+
+The program also checks extra interpolated configurations between saved frames; this improves numerical detection but does not guarantee safety at every instant.
+
+---
+
+## 4. Project files
+
+| File | Purpose |
+|:--|:--|
+| `robot.py` | Robot geometry, DH transformations, forward kinematics, Jacobian, and clearance |
+| `controllers.py` | Desired trajectory, basic controller, null-space avoidance, and simulation loop |
+| `main.py` | Runs both simulations, compares results, and saves outputs |
+| `visualization.py` | Creates plots, GIF, and optional MP4 |
+| `verify.py` | Checks the Jacobian numerically |
+| `explain_collision.py` | Generates the collision explanation graphic |
 | `requirements.txt` | Python packages |
-| `results/` | Ready-to-view media and numerical results |
-| `index.html` | Static GitHub Pages homepage |
+| `index.html` | GitHub Pages homepage |
+| `*.png`, `*.gif`, `*.mp4`, `results.json` | Example results included in the repository |
 
-## Mathematics and connection to class
+## 5. How to run in Ubuntu / WSL2
 
-### 1. Forward kinematics
+The project uses **NumPy and Matplotlib** for the calculations and visualization. It does not use ROS/ROS2 or a specialized robotics controller library.
 
-The ideal UR5e uses six standard Denavit–Hartenberg transformations:
+Open Ubuntu in the folder that contains `main.py`. If you cloned the GitHub repository, you can use:
 
-\[
-T_0^6(q) = A_1(q_1) A_2(q_2) \cdots A_6(q_6).
-\]
+```bash
+git clone https://github.com/andrea-chavez14/6DOF-Robotic-Manipulator-Obstacle-Avoidance.git
+cd 6DOF-Robotic-Manipulator-Obstacle-Avoidance
+```
 
-Each `A_i` is a 4×4 homogeneous transform using joint angle `q_i`, link length `a_i`, offset `d_i`, and twist `alpha_i`. The tool position is the last column of `T_0^6`. We use the nominal **UR5e** DH dimensions from the Universal Robots manufacturer page (not calibrated per-robot values): https://www.universal-robots.com/developer/hardware-and-motion/robot-motion-dh-parameters/
+Install the required packages and create a Python virtual environment:
 
-| Joint | a (m) | d (m) | alpha (rad) |
-|---|---:|---:|---:|
-| 1 | 0 | 0.1625 | π/2 |
-| 2 | −0.425 | 0 | 0 |
-| 3 | −0.3922 | 0 | 0 |
-| 4 | 0 | 0.1333 | π/2 |
-| 5 | 0 | 0.0997 | −π/2 |
-| 6 | 0 | 0.0996 | 0 |
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-### 2. Position Jacobian (3 × 6)
+Run the model checks and simulations:
 
-For a revolute joint, the velocity column for the tool point is:
+```bash
+python verify.py
+python main.py
+```
 
-\[
-J_i = z_{i-1} \times (p_e - p_{i-1}).
-\]
+The generated plots, animation, and numerical results are saved under `results/` when you run the scripts. To also generate MP4 output, install FFmpeg:
 
-Here `z` is a joint axis and `p_e` is the end-effector position. The Jacobian connects joint angular velocity to Cartesian tool velocity:
+```bash
+sudo apt install -y ffmpeg
+```
 
-\[
-\dot p = J(q)\dot q.
-\]
+## 6. Limitations and conclusion
 
-We control the tool's **three position coordinates only**. We do not constrain its orientation, leaving up to three redundant joint directions (when `J` is full rank).
+This is a **kinematic and geometric demonstration**, not a complete physics simulation or a model validated for real robot safety. The links have simplified geometry, the model does not handle self-collision or real joint dynamics, and clearance is checked at discrete configurations rather than continuously.
 
-### 3. Same desired trajectory for both controllers
+For the tested scenario, the **basic controller** achieves accurate position tracking but collides with the obstacle. The **designed controller** keeps positive clearance and reaches the goal with a small tracking error. This shows how Jacobians, feedback, and redundant joint motion can be used together for trajectory tracking and obstacle avoidance.
 
-We interpolate from A to B using cubic scaling, which starts and ends with zero desired velocity:
-
-\[
-s=t/T,\qquad h(s)=3s^2-2s^3, \qquad p_d(t)=A+h(s)(B-A).
-\]
-
-The desired velocity is the time derivative of that equation, and the position error is `e = p_d - p`.
-
-### 4. Basic controller
-
-\[
-\dot q_{basic}=J^+ (\dot p_d + K_p e),\quad
-J^+ = J^T(JJ^T+\lambda^2 I)^{-1}.
-\]
-
-We calculate the damped pseudoinverse with NumPy. It maps desired tool velocity into joint velocities. There is no obstacle term, so a robot link can intersect the sphere even when tool-position tracking is good.
-
-### 5. Designed null-space controller
-
-\[
-\dot q_{designed}=J^+(\dot p_d+K_p e)
-+ (I-J^+J)\,b.
-\]
-
-If clearance `c` is smaller than the influence distance, the secondary task is:
-
-\[
-b=k_a\max(0,d_{influence}-c)\,\nabla_q c.
-\]
-
-The term `I - J+ J` approximately projects the avoidance direction into joint motion that does not affect end-effector position. Because we use **damping** and a discrete velocity limit, this is an *approximate* null-space projector; the designed controller can have a slightly larger tracking error.
-
-### 6. Collision model
-
-Every link is represented as a line segment with an assumed 20 mm radius (capsule); the obstacle is a sphere. Find the nearest point on each segment to the sphere center, and compute:
-
-\[
-c=\min_i(\text{distance(center, link }i)) - r_{sphere} - r_{link}.
-\]
-
-Negative clearance indicates collision in this simplified model. The gradient `∇q c` is estimated with central finite differences (basic numerical derivatives). Joint angles are updated with forward Euler: `q_next = q + dt*q_dot`.
-
-## Verification
-
-Run `python verify.py`. It compares the analytical 3×6 position Jacobian against a central finite difference of forward kinematics at 30 random configurations. In the included test environment, the worst absolute difference was about `1.0e-10`. The test also checks that the clearance calculation returns a finite number.
-
-## Limitations (important)
-
-- Matplotlib provides a **kinematic 3D simulation**, not MuJoCo or a physics/dynamics simulation; we do not include torques, inertia, force control or contacts.
-- The UR5e is an ideal DH approximation; the illustrated links are **segments between DH frame origins**, not exact CAD geometry. The model ignores joints' physical geometry, self-collision, ground collision, and calibrated link dimensions.
-- The model does not enforce physical joint position limits, acceleration limits, or real hardware safety. We only clip speeds.
-- The avoidance result is verified for a **selected single sphere and start/end configurations**; alternate settings may cause collision or fail tracking.
-- Only tool XYZ position is controlled, not orientation. Damped null-space projection does not preserve tracking exactly.
-- Clearance is checked at many discrete configurations, including interpolated samples, but **not continuously in time**.
-
-## Project conclusion
-
-The basic controller tracked the end-effector path accurately but allowed an arm link to intersect the obstacle. The designed controller improved link clearance by using redundant joint motion while following the same desired tool trajectory, with a small increase in tracking error. The example shows how forward kinematics, Jacobians, feedback, damping, and null-space projection connect in a practical numerical simulation.
-
-**Reference:** Dr. Kim's MECH 5390 lecture topics include velocity kinematics / Jacobians, inverse kinematics and singularity avoidance, and trajectory design. Null-space collision avoidance and capsule distance calculations are added implementation methods motivated by these concepts. They are not claimed as exact lecture equations.
+**DH parameter reference:** [Universal Robots — Robot motion DH parameters](https://www.universal-robots.com/developer/hardware-and-motion/robot-motion-dh-parameters/)
